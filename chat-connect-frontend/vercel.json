@@ -6,6 +6,10 @@
       "destination": "https://chat-connect-4avk.onrender.com/api/:path*"
     },
     {
+      "source": "/ws/:path*",
+      "destination": "https://chat-connect-4avk.onrender.com/ws/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }

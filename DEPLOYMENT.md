@@ -74,19 +74,14 @@ TLS, and do not store sensitive data in it.
 2. Set **Root Directory** to `chat-connect-frontend`.
 3. Use the Vite defaults: build command `npm run build`, output directory
    `dist`, and install command `npm install`.
-4. Add these environment variables for Production (and Preview if you want
-   preview deployments to work):
-
-   | Key | Value |
-   | --- | --- |
-   | `VITE_REACT_APP_PUBLIC_SOCKET_ENDPOINT` | Your Render URL plus `/ws`, e.g. `https://chat-connect-api.onrender.com/ws` |
-
-   The frontend's REST API is proxied through Vercel using the Render URL in
-   `chat-connect-frontend/vercel.json`. This keeps the browser's JWT cookie
-   first-party on the Vercel origin, avoiding browser third-party-cookie
-   blocking. If your Render service URL changes, update the REST rewrite
-   destination in that file and redeploy. Do not set
-   `VITE_REACT_APP_REST_BASE_URL` for the Vercel deployment.
+4. No frontend API environment variables are needed on Vercel. The frontend's
+   REST API and SockJS/WebSocket connection are proxied through Vercel using
+   the Render URL in `chat-connect-frontend/vercel.json`. This keeps the
+   browser's JWT cookie first-party on the Vercel origin and lets the proxy
+   forward it to Render, avoiding browser third-party-cookie blocking. If your
+   Render service URL changes, update both rewrite destinations in that file
+   and redeploy. Do not set `VITE_REACT_APP_REST_BASE_URL` or
+   `VITE_REACT_APP_PUBLIC_SOCKET_ENDPOINT` for the Vercel deployment.
 
 5. Deploy and copy the Vercel production URL.
 
@@ -97,9 +92,9 @@ origin, with no trailing slash, then save the variable and redeploy. For
 example: `https://chat-connect-demo.vercel.app`.
 
 Open the Vercel site and test registration, login, refresh, logout, and
-real-time chat. REST requests use the same-origin Vercel proxy, while the
-WebSocket connects directly to Render. Keep the JWT cookie HttpOnly and Secure;
-do not disable either attribute as a workaround.
+real-time chat. REST and SockJS requests use the same-origin Vercel proxy.
+Keep the JWT cookie HttpOnly and Secure; do not disable either attribute as a
+workaround.
 
 ## Free-plan limitations
 

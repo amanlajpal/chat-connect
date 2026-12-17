@@ -1,26 +1,40 @@
 import SockJS from "sockjs-client";
-import Stomp from "stompjs";
+import Stomp, {
+  type Client,
+  type Message as StompMessage,
+  type Subscription,
+} from "stompjs";
 
-let stompClient: any = null;
-let connectionPromise: Promise<any> | null = null;
-let publicSubscription: any = null;
+let stompClient: Client | null = null;
+let connectionPromise: Promise<void> | null = null;
+let publicSubscription: Subscription | null = null;
 
 const initializeStompClient = () => {
   if (stompClient?.connected) return Promise.resolve(stompClient);
   if (connectionPromise) return connectionPromise;
 
-  connectionPromise = new Promise((resolve, reject) => {
+  connectionPromise = new Promise<void>((resolve, reject) => {
     try {
-      const socket = new SockJS(import.meta.env.VITE_REACT_APP_PUBLIC_SOCKET_ENDPOINT);
+      const socketEndpoint = import.meta.env.PROD
+        ? new URL("/ws", window.location.origin).toString()
+        : import.meta.env.VITE_REACT_APP_PUBLIC_SOCKET_ENDPOINT;
+      const socket = new SockJS(socketEndpoint);
       stompClient = Stomp.over(socket);
       stompClient.connect(
         {},
-        (response: any) => resolve(response),
-        (error: any) => reject(error)
+        () => resolve(),
+        (error) =>
+          reject(
+            new Error(
+              typeof error === "string"
+                ? error
+                : error.body || "WebSocket connection failed."
+            )
+          )
       );
     } catch (error) {
       reject(error);
-      console.log(error, "Could not connect to WebSocket server.");
+      console.error("Could not connect to WebSocket server.", error);
     }
   }).finally(() => {
     connectionPromise = null;
@@ -29,7 +43,7 @@ const initializeStompClient = () => {
   return connectionPromise;
 };
 
-const subscribeToPublicTopic = (callback: (payload: any) => void) => {
+const subscribeToPublicTopic = (callback: (payload: StompMessage) => void) => {
   if (!stompClient?.connected || publicSubscription) return false;
   publicSubscription = stompClient.subscribe("/topic/public", callback);
   return true;
@@ -41,13 +55,13 @@ const disconnectStompClient = () => {
     publicSubscription = null;
   }
   if (stompClient) {
-    stompClient.disconnect();
+    stompClient.disconnect(() => {});
     stompClient = null;
   }
   connectionPromise = null;
 };
 
-const getStompClient = () => {
+const getStompClient = (): Client | null => {
   return stompClient;
 };
 
