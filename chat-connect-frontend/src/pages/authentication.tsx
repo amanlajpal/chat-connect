@@ -16,6 +16,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/common/tabs";
 import { setUser } from "@/store/userSlice";
+import { setAuthentication } from "@/store/authenticationSlice";
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -39,10 +40,14 @@ export function Authentication() {
     axiosInstance
       .post("/v1/auth/register", signupData)
       .then((response) => {
+        const userRegistered = response?.data?.data;
+        if (!userRegistered?.id) {
+          throw new Error("Registration response did not include a user.");
+        }
+
         toast({
           title: response?.data?.message || "Registered Successfull!",
         });
-        const userRegistered = response?.data?.data;
         dispatch(
           setUser({
             id: userRegistered?.id,
@@ -52,6 +57,12 @@ export function Authentication() {
             email: userRegistered?.email,
             profilePhoto: userRegistered?.profilePhoto,
             createdAt: userRegistered?.createdAt,
+          })
+        );
+        dispatch(
+          setAuthentication({
+            isAuthenticated: true,
+            isTokenVerified: true,
           })
         );
         navigate("/home");
@@ -69,15 +80,26 @@ export function Authentication() {
     axiosInstance
       .post("/v1/auth/login", loginData)
       .then((response) => {
+        const userRegistered = response?.data?.data;
+        if (!userRegistered?.id) {
+          throw new Error("Login response did not include a user.");
+        }
+
         dispatch(
           setUser({
-            id: response?.data?.data?.id,
-            firstName: response?.data?.data?.firstName,
-            lastName: response?.data?.data?.lastName,
-            phoneNumber: response?.data?.data?.phoneNumber,
-            email: response?.data?.data?.email,
-            profilePhoto: response?.data?.data?.profilePhoto,
-            createdAt: response?.data?.data?.createdAt,
+            id: userRegistered.id,
+            firstName: userRegistered.firstName,
+            lastName: userRegistered.lastName,
+            phoneNumber: userRegistered.phoneNumber,
+            email: userRegistered.email,
+            profilePhoto: userRegistered.profilePhoto,
+            createdAt: userRegistered.createdAt,
+          })
+        );
+        dispatch(
+          setAuthentication({
+            isAuthenticated: true,
+            isTokenVerified: true,
           })
         );
         navigate("/home");
