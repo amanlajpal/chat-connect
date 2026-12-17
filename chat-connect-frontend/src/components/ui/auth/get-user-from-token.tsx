@@ -18,12 +18,9 @@ const GetUserFromToken = () => {
 
     const getToken = async () => {
       try {
-        const backendUrl = import.meta.env.VITE_REACT_APP_REST_BASE_URL.replace(
-          /\/$/,
-          ""
-        );
+        const backendUrl = axiosInstance.defaults.baseURL?.replace(/\/$/, "");
         const healthResponse = await fetch(
-          `${backendUrl}/api/v1/health`,
+          `${backendUrl}/v1/health`,
           { signal: requestController.signal }
         );
         if (!healthResponse.ok) {
