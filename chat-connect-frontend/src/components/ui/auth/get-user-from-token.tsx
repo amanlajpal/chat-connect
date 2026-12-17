@@ -1,6 +1,7 @@
 import axiosInstance from "@/connections/axiosInstance";
 import { setAuthentication } from "@/store/authenticationSlice";
 import { setUser } from "@/store/userSlice";
+import { setStompAuthToken } from "@/connections/stompClient";
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -31,6 +32,13 @@ const GetUserFromToken = () => {
           signal: requestController.signal,
         });
         const userRegistered = response?.data?.data;
+        const token = response?.data?.token;
+        if (userRegistered?.id && typeof token !== "string") {
+          throw new Error("Session response did not include chat authentication.");
+        }
+        if (typeof token === "string") {
+          setStompAuthToken(token);
+        }
         dispatch(
           setUser({
             id: userRegistered?.id,

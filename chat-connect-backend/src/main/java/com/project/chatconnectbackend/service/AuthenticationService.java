@@ -157,6 +157,7 @@ public class AuthenticationService {
                 Map<String, Object> responseMap = new HashMap<>();
                 responseMap.put("status", "success");
                 responseMap.put("data", user);
+                responseMap.put("token", jwtCookie.getValue());
                 responseMap.put("message", "Logged out successfully!");
                 return responseMap;
             }

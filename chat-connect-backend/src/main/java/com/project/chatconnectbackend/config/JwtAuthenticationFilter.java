@@ -34,7 +34,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         @NonNull HttpServletResponse response,
         @NonNull FilterChain filterChain
         )throws ServletException, IOException {
-        if(request.getRequestURI().startsWith("/api/v1/auth") || request.getRequestURI().startsWith("/api/v1/socket") || request.getRequestURI().startsWith("/api/v1/health")) {
+        if (request.getRequestURI().startsWith("/api/v1/auth")
+                || request.getRequestURI().startsWith("/api/v1/socket")
+                || request.getRequestURI().startsWith("/api/v1/health")
+                || request.getRequestURI().equals("/ws")
+                || request.getRequestURI().startsWith("/ws/")) {
             filterChain.doFilter(request, response);
             return;
         }

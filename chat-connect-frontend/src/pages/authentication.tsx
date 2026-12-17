@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "@/connections/axiosInstance";
+import { setStompAuthToken } from "@/connections/stompClient";
 import { useToast } from "@/components/ui/common/use-toast";
 
 export function Authentication() {
@@ -41,10 +42,12 @@ export function Authentication() {
       .post("/v1/auth/register", signupData)
       .then((response) => {
         const userRegistered = response?.data?.data;
-        if (!userRegistered?.id) {
-          throw new Error("Registration response did not include a user.");
+        const token = response?.data?.token;
+        if (!userRegistered?.id || typeof token !== "string") {
+          throw new Error("Registration response did not include user authentication.");
         }
 
+        setStompAuthToken(token);
         toast({
           title: response?.data?.message || "Registered Successfull!",
         });
@@ -81,10 +84,12 @@ export function Authentication() {
       .post("/v1/auth/login", loginData)
       .then((response) => {
         const userRegistered = response?.data?.data;
-        if (!userRegistered?.id) {
-          throw new Error("Login response did not include a user.");
+        const token = response?.data?.token;
+        if (!userRegistered?.id || typeof token !== "string") {
+          throw new Error("Login response did not include user authentication.");
         }
 
+        setStompAuthToken(token);
         dispatch(
           setUser({
             id: userRegistered.id,

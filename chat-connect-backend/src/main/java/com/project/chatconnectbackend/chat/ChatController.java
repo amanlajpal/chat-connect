@@ -5,6 +5,7 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.CrossOrigin;
 
@@ -13,9 +14,11 @@ import com.project.chatconnectbackend.model.Message;
 import com.project.chatconnectbackend.model.User;
 import com.project.chatconnectbackend.repository.ConversationRepository;
 import com.project.chatconnectbackend.repository.MessageRepository;
+import com.project.chatconnectbackend.repository.UserRepository;
 
 import jakarta.transaction.Transactional;
 import java.util.Map;
+import java.security.Principal;
 
 import javax.validation.constraints.NotNull;
 
@@ -33,12 +36,20 @@ public class ChatController {
     @Autowired
     private ConversationRepository conversationRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @MessageMapping("/chat.sendMessage")
     @SendTo("/topic/public")
     @Transactional
-    public MessageDTO sendMessage(@Payload @NotNull MessageDTO messageDTO) { // DTO - Data Transfer Object
+    public MessageDTO sendMessage(
+            @Payload @NotNull MessageDTO messageDTO,
+            Principal principal) { // DTO - Data Transfer Object
         if (messageDTO == null) {
             throw new IllegalArgumentException("Message cannot be null");
+        }
+        if (principal == null || !principal.getName().equals(messageDTO.getFromNumber())) {
+            throw new AccessDeniedException("Cannot send a message as another user.");
         }
 
         LoggerFactory.getLogger(ChatController.class).info("MessageDTO: " + messageDTO);
@@ -58,9 +69,13 @@ public class ChatController {
 
     @MessageMapping("/chat.addUser")
     @SendTo("/topic/public")
-    public Chat addUser(
-            @Payload User user,
-            SimpMessageHeaderAccessor headerAccessor) {
+    public Chat addUser(SimpMessageHeaderAccessor headerAccessor) {
+        Principal principal = headerAccessor.getUser();
+        if (principal == null) {
+            throw new AccessDeniedException("WebSocket connection is not authenticated.");
+        }
+        User user = userRepository.findByPhoneNumber(principal.getName())
+                .orElseThrow(() -> new AccessDeniedException("Authenticated user was not found."));
         logger.info("User joined chat connect: " + user.getId() + " " + user.getFirstName() + " " + user.getLastName());
         Map<String, Object> sessionAttributes = headerAccessor.getSessionAttributes();
         if (sessionAttributes != null) {

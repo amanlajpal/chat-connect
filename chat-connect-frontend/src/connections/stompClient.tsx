@@ -8,10 +8,18 @@ import Stomp, {
 let stompClient: Client | null = null;
 let connectionPromise: Promise<void> | null = null;
 let publicSubscription: Subscription | null = null;
+let stompAuthToken: string | null = null;
+
+const setStompAuthToken = (token: string | null) => {
+  stompAuthToken = token;
+};
 
 const initializeStompClient = () => {
   if (stompClient?.connected) return Promise.resolve(stompClient);
   if (connectionPromise) return connectionPromise;
+  if (!stompAuthToken) {
+    return Promise.reject(new Error("Missing authentication token for chat connection."));
+  }
 
   connectionPromise = new Promise<void>((resolve, reject) => {
     try {
@@ -21,7 +29,7 @@ const initializeStompClient = () => {
       const socket = new SockJS(socketEndpoint);
       stompClient = Stomp.over(socket);
       stompClient.connect(
-        {},
+        { Authorization: `Bearer ${stompAuthToken}` },
         () => resolve(),
         (error) =>
           reject(
@@ -67,6 +75,7 @@ const getStompClient = (): Client | null => {
 
 export {
   initializeStompClient,
+  setStompAuthToken,
   subscribeToPublicTopic,
   getStompClient,
   disconnectStompClient,

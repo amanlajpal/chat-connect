@@ -14,6 +14,7 @@ import {
   disconnectStompClient,
   getStompClient,
   initializeStompClient,
+  setStompAuthToken,
   subscribeToPublicTopic,
 } from "@/connections/stompClient";
 import {
@@ -345,6 +346,8 @@ function Main() {
   const handleLogout = async () => {
     try {
       await axiosInstance.post("/v1/logout");
+      disconnectStompClient();
+      setStompAuthToken(null);
       window.location.assign("/");
     } catch (error) {
       console.error("Could not log out.", error);
