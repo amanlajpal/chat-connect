@@ -11,7 +11,7 @@ import com.project.chatconnectbackend.model.Message;
 
 public interface MessageRepository extends JpaRepository<Message, Integer> {
 
-    @Query(value = "SELECT * FROM messages WHERE conversation_id = ?1", nativeQuery = true)
+    @Query(value = "SELECT * FROM messages WHERE conversation_id = ?1 ORDER BY sent_at ASC, id ASC", nativeQuery = true)
     List<Message> findMessagesByConversationId(Integer conversationId);
 
     @Query(value = "UPDATE messages SET status = ?1 WHERE conversation_id = ?2", nativeQuery = true)

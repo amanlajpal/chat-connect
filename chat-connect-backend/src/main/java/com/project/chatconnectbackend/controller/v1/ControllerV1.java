@@ -184,9 +184,8 @@ public class ControllerV1 {
         responseBody.put("messages", new ArrayList<>());
         responseBody.put("fromUserId", userIdsForMessages[0]);
         responseBody.put("toUserId", userIdsForMessages[1]);
+        return new Response().success(responseBody, "No messages found between users");
       }
-      // Get messages between two users
-      return new Response().success(foundConversationId, "Messages fetched successfully!");
     } finally {
       System.out.println("Messages fetched");
     }

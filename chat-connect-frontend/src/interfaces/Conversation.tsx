@@ -1,7 +1,7 @@
 import Message from "./Message";
 
 interface Conversation{
-    id: number;
+    id: number | null;
     fromUserId?: number;
     toUserId?: number;
     messages: Message[];

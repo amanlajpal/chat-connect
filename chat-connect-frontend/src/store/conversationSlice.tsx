@@ -2,45 +2,8 @@ import Conversation from "@/interfaces/Conversation";
 import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
-  messages: [
-    {
-      messageText: "Hi Deep!",
-      fromNumber: "1234567890",
-      status: "SENT",
-      conversationId: 1,
-    },
-    {
-      messageText: "Hello Aman!",
-      fromNumber: "0987654321",
-      status: "SENT",
-      conversationId: 1,
-    },
-    {
-      messageText: "How are you?",
-      fromNumber: "1234567890",
-      status: "DELIVERED",
-      conversationId: 1,
-    },
-    {
-      messageText: "I am good!",
-      fromNumber: "0987654321",
-      status: "SENT",
-      conversationId: 1,
-    },
-    {
-      messageText: "How about you?",
-      fromNumber: "0987654321",
-      status: "DELIVERED",
-      conversationId: 1,
-    },
-    {
-      messageText: "I am good too!",
-      fromNumber: "1234567890",
-      status: "SENT",
-      conversationId: 1,
-    },
-  ],
-  id: 1,
+  messages: [],
+  id: null,
 } as Conversation;
 
 const conversationSlice = createSlice({
@@ -51,14 +14,41 @@ const conversationSlice = createSlice({
   reducers: {
     updateConversation: (state, action) => {
       const conversation = action?.payload;
-      state.value = { ...conversation };
+      const fetchedMessages = conversation.messages || [];
+      const existingMessageIds = new Set(
+        fetchedMessages
+          .map((message: Conversation["messages"][number]) => message.id)
+          .filter(
+            (id: number | undefined): id is number => id != null
+          )
+      );
+      const messagesReceivedDuringFetch =
+        state.value.id === conversation.id
+          ? (state.value.messages || []).filter(
+              (message) =>
+                message.id != null && !existingMessageIds.has(message.id)
+            )
+          : [];
+
+      state.value = {
+        ...conversation,
+        messages: [...fetchedMessages, ...messagesReceivedDuringFetch],
+      };
     },
     setMessage: (state, action) => {
       const message = action?.payload;
+      if (
+        state.value.id == null ||
+        message?.conversationId == null ||
+        message.conversationId !== state.value.id
+      ) {
+        return;
+      }
+
       const messages = state.value.messages || [];
       if (
         message?.id != null &&
-        messages.some((existingMessage: any) => existingMessage.id === message.id)
+        messages.some((existingMessage) => existingMessage.id === message.id)
       ) {
         return;
       }

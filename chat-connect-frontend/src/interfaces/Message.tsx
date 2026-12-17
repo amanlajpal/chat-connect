@@ -4,7 +4,7 @@ interface Message {
   fromNumber: string;
   status: MessageStatus;
   sentAt?: Date;
-  conversationId: number;
+  conversationId?: number;
 }
 
 enum MessageStatus {

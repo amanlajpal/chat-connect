@@ -13,7 +13,7 @@ function ChatWindow({
   selectedChat,
   selectedChatMessages,
 }: {
-  selectedChat: ChatInterface;
+  selectedChat: ChatInterface | undefined;
   selectedChatMessages: Message[];
 }) {
   // const selectedChat = useSelector((state: any) => {

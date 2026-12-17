@@ -3,8 +3,9 @@ import { ResizableHandle, ResizablePanelGroup } from "../common/resizable";
 import Sidebar from "./sidebar";
 import ChatRoom from "./chatRoom";
 import ChatWindow from "@/pages/Chats/ChatWindow";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import axiosInstance from "@/connections/axiosInstance";
+import { isAxiosError } from "axios";
 import { useToast } from "../common/use-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { setConnectionStatus } from "@/store/connectionStatusSlice";
@@ -22,186 +23,358 @@ import {
   setSelectedChat,
 } from "@/store/chatsSlice";
 import { Chat as ChatInterface } from "@/interfaces/Chat";
+import Message, { MessageStatus } from "@/interfaces/Message";
 import { updateConversation, setMessage } from "@/store/conversationSlice";
+import { AppDispatch, RootState } from "@/store";
 import { Button } from "../common/button";
-import { useNavigate } from "react-router-dom";
-function Main() {
-  const chatsFromGlobalState = useSelector((state: any) => {
-    return state?.chats?.value;
-  });
-  const connectionStatus = useSelector(
-    (state: any) => state?.connectionStatus?.value
-  );
-  const conversation = useSelector((state: any) => state?.conversation?.value);
-  const user = useSelector((state: any) => state?.user?.value);
-  const { toast } = useToast();
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const handleChatSelection = (chat: any) => {
-    dispatch(setSelectedChat(chat));
-  };
-  useEffect(() => {
-    axiosInstance
-      .request({
-        method: "GET",
-        url: "/v1/allChats",
-      })
-      .then((response) => {
-        let chatsToSet = response?.data?.data;
-        console.log(chatsToSet, "chats to set!");
-        chatsToSet = chatsToSet.filter((chat: any) => {
-          return chat.id !== user.id;
-        });
-        dispatch(setFetchedChats(chatsToSet));
-      })
-      .catch((error) => {
-        console.log(error, "error!");
-        toast({
-          title: error?.response?.data?.message || "Login Failed!",
-          description: `Please try again with a different phone number`,
-          variant: "destructive",
-        });
-      });
-  }, []);
 
-  function onMessageReceived(payload: any) {
-    console.log(payload, "payload - on message received!");
-    var message = JSON.parse(payload?.body);
-    if (message.status === "SENT") {
-      console.log(message, "message - chat!");
-      dispatch(
-        setMessage({
-          ...message,
-          status:
-            message?.fromNumber === user?.phoneNumber
-              ? "DELIVERED"
-              : message.status,
-        })
-      );
-    } else if (message.status === "JOIN") {
-      delete message.status;
-      const chat = message;
-      dispatch(joinChat(chat));
-      toast({
-        title: `${chat?.name} joined the chat!`,
-      });
-    } else if (message.status === "LEAVE") {
-      const leaverNumber = message?.fromNumber;
-      const chat = message;
-      dispatch(leaveChat(leaverNumber));
-      toast({
-        title: `${chat?.name} left the chat!`,
-      });
-    }
+type PersistedMessage = Omit<Message, "sentAt" | "conversationId"> & {
+  sentAt?: Date | string | null;
+  conversationId?: unknown;
+};
+
+interface ConversationMessagesResponse {
+  conversationId: number;
+  messages: unknown[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isChat(value: unknown): value is ChatInterface {
+  return (
+    isRecord(value) &&
+    typeof value.id === "number" &&
+    typeof value.phoneNumber === "string"
+  );
+}
+
+function isPersistedMessage(value: unknown): value is PersistedMessage {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === "number" &&
+    typeof value.messageText === "string" &&
+    typeof value.fromNumber === "string" &&
+    Object.values(MessageStatus).some((status) => status === value.status) &&
+    (value.sentAt === undefined ||
+      value.sentAt === null ||
+      value.sentAt instanceof Date ||
+      typeof value.sentAt === "string")
+  );
+}
+
+function isConversationMessagesResponse(
+  value: unknown
+): value is ConversationMessagesResponse {
+  return (
+    isRecord(value) &&
+    typeof value.conversationId === "number" &&
+    Array.isArray(value.messages)
+  );
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (isAxiosError<{ message?: string }>(error)) {
+    const message = error.response?.data?.message;
+    if (message) return message;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+function toChat(value: Record<string, unknown>): ChatInterface | null {
+  if (typeof value.id !== "number" || typeof value.phoneNumber !== "string") {
+    return null;
   }
 
-  const fetchSelectedChatMessages = (userIds: Number[]) => {
-    axiosInstance
-      .request({
-        method: "GET",
-        url: `/v1/users/messages`,
-        params: {
-          userId1: userIds[0],
-          userId2: userIds[1],
-        },
-      })
-      .then((response) => {
-        const conversationId = response?.data?.data?.conversationId;
-        const messages = response?.data?.data?.messages?.map((message: any) => {
-          delete message?.conversationId;
-          return {
-            ...message,
-          };
-        });
-        dispatch(
-          updateConversation({
-            id: conversationId,
-            messages: messages,
-          })
-        );
-      })
-      .catch((error) => {
-        console.log(error, "error!");
+  return {
+    id: value.id,
+    phoneNumber: value.phoneNumber,
+    name: typeof value.name === "string" ? value.name : undefined,
+    lastMessage:
+      typeof value.lastMessage === "string" ? value.lastMessage : undefined,
+    lastMessageTime:
+      typeof value.lastMessageTime === "string"
+        ? value.lastMessageTime
+        : undefined,
+    profilePhoto:
+      typeof value.profilePhoto === "string" ? value.profilePhoto : undefined,
+  };
+}
+
+function Main() {
+  const chats = useSelector((state: RootState) => state.chats.value);
+  const connectionStatus = useSelector(
+    (state: RootState) => state.connectionStatus.value
+  );
+  const conversation = useSelector((state: RootState) => state.conversation.value);
+  const user = useSelector((state: RootState) => state.user.value);
+  const { toast } = useToast();
+  const dispatch = useDispatch<AppDispatch>();
+  const selectedChat = chats.find((chat) => chat.selected);
+  const activeConversationId = useRef(conversation.id);
+  const isLoadingConversation = useRef(false);
+  const pendingIncomingMessages = useRef<Message[]>([]);
+  activeConversationId.current = conversation.id;
+
+  const handleChatSelection = useCallback(
+    (chat: ChatInterface) => {
+      dispatch(setSelectedChat(chat));
+    },
+    [dispatch]
+  );
+
+  const onMessageReceived = useCallback(
+    (payload: { body: string }) => {
+      let event: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(payload.body);
+        if (!isRecord(parsed)) {
+          throw new Error("Chat server sent an invalid event.");
+        }
+        event = parsed;
+      } catch (error) {
+        console.error("Could not parse a chat server event.", error);
+        return;
+      }
+
+      if (event.status === MessageStatus.SENT) {
+        if (
+          typeof event.id !== "number" ||
+          typeof event.messageText !== "string" ||
+          typeof event.fromNumber !== "string" ||
+          typeof event.conversationId !== "number"
+        ) {
+          console.error("Chat server sent an incomplete message.", event);
+          return;
+        }
+
+        const receivedMessage: Message = {
+          id: event.id,
+          messageText: event.messageText,
+          fromNumber: event.fromNumber,
+          status:
+            event.fromNumber === user.phoneNumber
+              ? MessageStatus.DELIVERED
+              : MessageStatus.SENT,
+          sentAt:
+            typeof event.sentAt === "string"
+              ? new Date(event.sentAt)
+              : undefined,
+          conversationId: event.conversationId,
+        };
+        if (activeConversationId.current === event.conversationId) {
+          dispatch(setMessage(receivedMessage));
+        } else if (isLoadingConversation.current) {
+          pendingIncomingMessages.current.push(receivedMessage);
+        }
+      } else if (event.status === MessageStatus.JOIN) {
+        const chat = toChat(event);
+        if (!chat) {
+          console.error("Chat server sent an incomplete join event.", event);
+          return;
+        }
+        dispatch(joinChat(chat));
+        toast({ title: `${chat.name || "A user"} joined the chat!` });
+      } else if (event.status === MessageStatus.LEAVE) {
+        if (typeof event.phoneNumber !== "string") {
+          console.error("Chat server sent an incomplete leave event.", event);
+          return;
+        }
+        dispatch(leaveChat(event.phoneNumber));
         toast({
-          title: error?.response?.data?.message || "Fetching messages failed!",
-          description: `Please try again later.`,
+          title: `${typeof event.name === "string" ? event.name : "A user"} left the chat!`,
+        });
+      }
+    },
+    [dispatch, toast, user.phoneNumber]
+  );
+
+  useEffect(() => {
+    if (!user.id) return;
+
+    const controller = new AbortController();
+    const fetchChats = async () => {
+      try {
+        const response = await axiosInstance.get("/v1/allChats", {
+          signal: controller.signal,
+        });
+        const responseData: unknown = response.data?.data;
+        if (!Array.isArray(responseData)) {
+          throw new Error("The server returned an invalid chat list.");
+        }
+        dispatch(
+          setFetchedChats(
+            responseData
+              .filter(isChat)
+              .filter((chat) => chat.id !== user.id)
+          )
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("Could not fetch chats.", error);
+        toast({
+          title: getErrorMessage(error, "Unable to load your chats."),
+          description: "Please refresh the page and try again.",
           variant: "destructive",
         });
-      });
-  };
+      }
+    };
+
+    void fetchChats();
+    return () => controller.abort();
+  }, [dispatch, toast, user.id]);
+
+  const fetchSelectedChatMessages = useCallback(
+    async (userIds: number[], signal: AbortSignal) => {
+      try {
+        const response = await axiosInstance.get("/v1/users/messages", {
+          params: {
+            userId1: userIds[0],
+            userId2: userIds[1],
+          },
+          signal,
+        });
+        const responseData: unknown = response.data?.data;
+        if (!isConversationMessagesResponse(responseData)) {
+          throw new Error("The server returned an invalid conversation.");
+        }
+
+        const persistedMessages = responseData.messages.filter(
+          isPersistedMessage
+        );
+        if (persistedMessages.length !== responseData.messages.length) {
+          throw new Error("The server returned an invalid message.");
+        }
+        const messages = persistedMessages.map((message) => ({
+          id: message.id,
+          messageText: message.messageText,
+          fromNumber: message.fromNumber,
+          status: message.status,
+          sentAt:
+            typeof message.sentAt === "string"
+              ? new Date(message.sentAt)
+              : message.sentAt || undefined,
+        }));
+
+        activeConversationId.current = responseData.conversationId;
+        dispatch(
+          updateConversation({
+            id: responseData.conversationId,
+            messages,
+          })
+        );
+        isLoadingConversation.current = false;
+        const pendingMessages = pendingIncomingMessages.current.filter(
+          (message) => message.conversationId === responseData.conversationId
+        );
+        pendingIncomingMessages.current = [];
+        pendingMessages.forEach((message) => dispatch(setMessage(message)));
+      } catch (error) {
+        if (signal.aborted) return;
+        isLoadingConversation.current = false;
+        pendingIncomingMessages.current = [];
+        console.error("Could not fetch conversation messages.", error);
+        toast({
+          title: getErrorMessage(error, "Fetching messages failed."),
+          description: "Please try again later.",
+          variant: "destructive",
+        });
+      }
+    },
+    [dispatch, toast]
+  );
+
+  useEffect(() => {
+    activeConversationId.current = null;
+    dispatch(updateConversation({ id: null, messages: [] }));
+    pendingIncomingMessages.current = [];
+    isLoadingConversation.current = Boolean(selectedChat?.id && user.id);
+    if (!selectedChat?.id || !user.id) return;
+
+    const controller = new AbortController();
+    void fetchSelectedChatMessages([user.id, selectedChat.id], controller.signal);
+    return () => {
+      controller.abort();
+      isLoadingConversation.current = false;
+      pendingIncomingMessages.current = [];
+    };
+  }, [dispatch, fetchSelectedChatMessages, selectedChat?.id, user.id]);
+
   const connectToStompClient = useCallback(async () => {
-    // If already connected, return early
-    if (getStompClient()?.connected) return;
+    if (!user.id) return;
 
     dispatch(setConnectionStatus("connecting"));
-    // let username = signupData?.name.trim();
-    // dispatch(setUsername(username));
-    if (user?.id) {
-      const initializedSocket = await initializeStompClient();
-      dispatch(setConnectionStatus("connected"));
-      if (subscribeToPublicTopic(onMessageReceived)) {
-        getStompClient()?.send(
-          "/app/chat.addUser",
-          {},
-          JSON.stringify(user)
-        );
+    try {
+      if (!getStompClient()?.connected) {
+        await initializeStompClient();
       }
-      console.log(initializedSocket, "initialized socket!");
+
+      const client = getStompClient();
+      if (!client?.connected) {
+        throw new Error("The chat server connection was not established.");
+      }
+
+      if (subscribeToPublicTopic(onMessageReceived)) {
+        client.send("/app/chat.addUser", {}, JSON.stringify(user));
+      }
+      dispatch(setConnectionStatus("connected"));
+    } catch (error) {
+      console.error("Could not connect to the chat server.", error);
+      dispatch(setConnectionStatus("error"));
+      toast({
+        title: "Chat connection failed.",
+        description: "Refresh the page to reconnect.",
+        variant: "destructive",
+      });
     }
-  }, []);
+  }, [dispatch, onMessageReceived, toast, user]);
 
   useEffect(() => {
     if (connectionStatus === "disconnected") {
-      connectToStompClient();
+      void connectToStompClient();
     }
     return () => {
       if (connectionStatus === "connected") {
         disconnectStompClient();
       }
     };
-  }, [connectionStatus]);
+  }, [connectionStatus, connectToStompClient]);
 
-  useEffect(() => {
-    const selectedChat = chatsFromGlobalState?.find((chat: ChatInterface) => {
-      return chat.selected === true;
-    });
-    if (selectedChat && user?.id && selectedChat?.id) {
-      fetchSelectedChatMessages([user?.id, selectedChat?.id]);
+  const handleLogout = async () => {
+    try {
+      await axiosInstance.post("/v1/logout");
+      window.location.assign("/");
+    } catch (error) {
+      console.error("Could not log out.", error);
+      toast({
+        title: getErrorMessage(error, "Logout failed."),
+        description: "Please try again.",
+        variant: "destructive",
+      });
     }
-  }, [chatsFromGlobalState]);
+  };
+
   return (
     <div className="h-screen">
       <ResizablePanelGroup direction="horizontal">
         <Sidebar>
           <div className="flex justify-center items-center h-[10%] bg-gray-100">
             <div className="absolute left-4">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => {
-                  axiosInstance.post("/v1/logout").then(() => {
-                    navigate("/");
-                    window.location.reload();
-                  });
-                }}
-              >
+              <Button variant="outline" size="icon" onClick={handleLogout}>
                 <CiLogout className="h-4 w-4" />
               </Button>
             </div>
             <p className="logo">Chat Connect</p>
           </div>
-          <ChatList
-            chats={chatsFromGlobalState}
-            handleChatSelection={handleChatSelection}
-          />
+          <ChatList chats={chats} handleChatSelection={handleChatSelection} />
         </Sidebar>
         <ResizableHandle />
         <ChatRoom>
           <ChatWindow
-            selectedChat={chatsFromGlobalState?.find((chat: ChatInterface) => {
-              return chat.selected === true;
-            })}
-            selectedChatMessages={conversation?.messages} // selectedChatMessages
+            selectedChat={selectedChat}
+            selectedChatMessages={conversation.messages}
           />
         </ChatRoom>
       </ResizablePanelGroup>
