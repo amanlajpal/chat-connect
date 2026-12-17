@@ -63,6 +63,11 @@ public class ControllerV1 {
 
   private final AuthenticationService service;
 
+  @GetMapping(path = "/health", produces = "application/json")
+  public ResponseEntity<Map<String, String>> health() {
+    return ResponseEntity.ok(Map.of("status", "UP"));
+  }
+
   @PostMapping(path = "/auth/register", produces = "application/json") // Map ONLY POST Requests
   public @ResponseBody ResponseEntity<AuthenticationResponse> registerNewUser(
       @RequestBody RegisterRequest request, HttpServletResponse response) {

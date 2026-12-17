@@ -2,16 +2,14 @@ import { useState } from "react";
 import { Button } from "../common/button";
 import { Textarea } from "../common/textarea";
 import { AiOutlineSend } from "react-icons/ai";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { getStompClient } from "@/connections/stompClient";
-import { setMessage } from "@/store/conversationSlice";
 import Message, { MessageStatus } from "@/interfaces/Message";
 
 function ChatInput() {
   const [messageInput, setMessageInput] = useState("");
   const user = useSelector((state: any) => state?.user?.value);
   const conversation = useSelector((state: any) => state?.conversation?.value);
-  const dispatch = useDispatch();
   let stompClient = getStompClient();
   function sendMessage(messageInput: any) {
     var messageContent = messageInput.trim();
@@ -26,11 +24,6 @@ function ChatInput() {
         "/app/chat.sendMessage",
         {},
         JSON.stringify(message)
-      );
-      dispatch(
-        setMessage({
-          ...message,
-        })
       );
     }else{
       console.log("Error sending message!");

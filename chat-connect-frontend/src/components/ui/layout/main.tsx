@@ -13,6 +13,7 @@ import {
   disconnectStompClient,
   getStompClient,
   initializeStompClient,
+  subscribeToPublicTopic,
 } from "@/connections/stompClient";
 import {
   joinChat,
@@ -68,15 +69,15 @@ function Main() {
     var message = JSON.parse(payload?.body);
     if (message.status === "SENT") {
       console.log(message, "message - chat!");
-      if (message?.fromNumber === user?.phoneNumber) {
-        message.status = "DELIVERED";
-      } else {
-        dispatch(
-          setMessage({
-            ...message,
-          })
-        );
-      }
+      dispatch(
+        setMessage({
+          ...message,
+          status:
+            message?.fromNumber === user?.phoneNumber
+              ? "DELIVERED"
+              : message.status,
+        })
+      );
     } else if (message.status === "JOIN") {
       delete message.status;
       const chat = message;
@@ -138,13 +139,13 @@ function Main() {
     if (user?.id) {
       const initializedSocket = await initializeStompClient();
       dispatch(setConnectionStatus("connected"));
-      getStompClient()?.subscribe("/topic/public", onMessageReceived);
-      // Tell your username to the server
-      getStompClient()?.send(
-        "/app/chat.addUser",
-        {}, // headers
-        JSON.stringify(user) // body
-      );
+      if (subscribeToPublicTopic(onMessageReceived)) {
+        getStompClient()?.send(
+          "/app/chat.addUser",
+          {},
+          JSON.stringify(user)
+        );
+      }
       console.log(initializedSocket, "initialized socket!");
     }
   }, []);

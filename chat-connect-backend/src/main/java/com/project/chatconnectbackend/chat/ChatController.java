@@ -9,22 +9,13 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.CrossOrigin;
 
 import com.project.chatconnectbackend.dto.MessageDTO;
-import com.project.chatconnectbackend.model.Conversation;
 import com.project.chatconnectbackend.model.Message;
 import com.project.chatconnectbackend.model.User;
-import com.project.chatconnectbackend.model.enumValues.MessageStatus;
 import com.project.chatconnectbackend.repository.ConversationRepository;
 import com.project.chatconnectbackend.repository.MessageRepository;
 
 import jakarta.transaction.Transactional;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Map;
-import java.util.TimeZone;
 
 import javax.validation.constraints.NotNull;
 
@@ -52,21 +43,16 @@ public class ChatController {
 
         LoggerFactory.getLogger(ChatController.class).info("MessageDTO: " + messageDTO);
         
-        Integer sentMessageId= messageRepository.createMessageCustom(
-                messageDTO.getMessageText(),
-                messageDTO.getFromNumber(),
-                messageDTO.getStatus().name(),
-                messageDTO.getConversationId());
+        Message message = new Message();
+        message.setMessageText(messageDTO.getMessageText());
+        message.setFromNumber(messageDTO.getFromNumber());
+        message.setStatus(messageDTO.getStatus());
+        message.setConversationId(
+                conversationRepository.getReferenceById(messageDTO.getConversationId()));
+        Message savedMessage = messageRepository.save(message);
 
-
-        // Update the conversation last message and last message time
-        // Conversation conversation = conversationRepository.findById(messageDTO.getConversationId()).get();
-        // conversation.setLastMessage(messageDTO.getMessageText());
-        // conversation.setLastMessageTime(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
-        // conversationRepository.save(conversation);
-
-        logger.info("Message sent: " + sentMessageId);
-        messageDTO.setId(sentMessageId);
+        logger.info("Message sent: " + savedMessage.getId());
+        messageDTO.setId(savedMessage.getId());
         return messageDTO;
     }
 

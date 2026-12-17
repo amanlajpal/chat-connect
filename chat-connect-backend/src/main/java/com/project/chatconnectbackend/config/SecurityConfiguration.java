@@ -29,6 +29,7 @@ public class SecurityConfiguration {
             .authorizeRequests()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
             .requestMatchers("/api/v1/auth/**").permitAll()
+            .requestMatchers("/api/v1/health").permitAll()
             .anyRequest().authenticated()
             .and()
             .sessionManagement()

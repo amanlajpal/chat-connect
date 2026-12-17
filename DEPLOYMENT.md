@@ -102,7 +102,8 @@ approach; do not disable HttpOnly or Secure as a workaround.
 
 - Render Free web services sleep after 15 minutes without inbound traffic.
   The first request after sleep can take about a minute. WebSocket connections
-  also close when the service sleeps.
+  also close when the service sleeps. The frontend now checks the backend's
+  health endpoint on load and displays a startup message while the service wakes.
 - Render Free services have limited monthly instance hours and resources.
 - Database free-tier storage, connections, network requirements, and quotas
   depend on the database provider and may change.

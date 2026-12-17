@@ -55,9 +55,14 @@ const conversationSlice = createSlice({
     },
     setMessage: (state, action) => {
       const message = action?.payload;
-      state.value.messages = state?.value?.messages
-        ? [...state?.value?.messages, message]
-        : [message];
+      const messages = state.value.messages || [];
+      if (
+        message?.id != null &&
+        messages.some((existingMessage: any) => existingMessage.id === message.id)
+      ) {
+        return;
+      }
+      state.value.messages = [...messages, message];
     },
     reset: (state) => {
       state.value = initialState;
