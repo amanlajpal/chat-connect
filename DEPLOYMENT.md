@@ -113,11 +113,13 @@ approach; do not disable HttpOnly or Secure as a workaround.
 
 For local development, copy `chat-connect-frontend/.env.example` to
 `chat-connect-frontend/.env.local`. Set the backend REST URL and SockJS
-endpoint there. Generate a separate `JWT_SECRET` for local backend runs and
-provide it as an environment variable before starting Spring Boot; use your
-local MySQL credentials for `SPRING_DATASOURCE_USERNAME` and
-`SPRING_DATASOURCE_PASSWORD`. Keep `.env.local` and all real credentials out
-of Git.
+endpoint there. The backend allows both `http://localhost:5173` and
+`http://127.0.0.1:5173` by default. If you set `APP_CORS_ALLOWED_ORIGINS`
+locally, include whichever of those origins you use. Generate a separate
+`JWT_SECRET` for local backend runs and provide it as an environment variable
+before starting Spring Boot; use your local MySQL credentials for
+`SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Keep
+`.env.local` and all real credentials out of Git.
 
 ## Official provider guides
 
