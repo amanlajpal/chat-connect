@@ -3,6 +3,7 @@ package com.project.chatconnectbackend.service;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,6 +30,18 @@ public class AuthenticationService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+
+    @Value("${app.cookie.secure}")
+    private boolean secureCookie;
+
+    private Cookie createJwtCookie(String token) {
+        Cookie cookie = new Cookie("jwt", token);
+        cookie.setHttpOnly(true);
+        cookie.setPath("/");
+        cookie.setSecure(secureCookie);
+        cookie.setAttribute("SameSite", secureCookie ? "None" : "Lax");
+        return cookie;
+    }
 
     public AuthenticationResponse register(RegisterRequest request, HttpServletResponse response) {
         try {
@@ -72,12 +85,7 @@ public class AuthenticationService {
 
             var jwt = jwtService.generateToken(newUser);
 
-            Cookie cookie = new Cookie("jwt", jwt);
-            cookie.setHttpOnly(true);
-            cookie.setDomain("localhost");
-            cookie.setPath("/");
-            cookie.setSecure(false);
-            response.addCookie(cookie);
+            response.addCookie(createJwtCookie(jwt));
 
             return AuthenticationResponse
                     .builder()
@@ -104,12 +112,7 @@ public class AuthenticationService {
 
             var jwt = jwtService.generateToken(user);
 
-            Cookie cookie = new Cookie("jwt", jwt);
-            cookie.setHttpOnly(true);
-            cookie.setDomain("localhost");
-            cookie.setPath("/");
-            cookie.setSecure(false);
-            response.addCookie(cookie);
+            response.addCookie(createJwtCookie(jwt));
 
             return AuthenticationResponse
                     .builder()
@@ -127,10 +130,7 @@ public class AuthenticationService {
     public Map<String, Object> logout(HttpServletRequest request, HttpServletResponse response) {
         try {
             // Clear JWT cookie
-            Cookie cookie = new Cookie("jwt", null);
-            cookie.setPath("/");
-            cookie.setHttpOnly(true);
-            cookie.setDomain("localhost");
+            Cookie cookie = createJwtCookie(null);
             cookie.setMaxAge(0);
             response.addCookie(cookie);
             Map<String, Object> responseMap = new HashMap<>();

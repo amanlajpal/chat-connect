@@ -1,9 +1,4 @@
 import Chat from "@/components/ui/chat/chat";
-import { useToast } from "@/components/ui/common/use-toast";
-import axiosInstance from "@/connections/axiosInstance";
-import { setSelectedChat } from "@/store/chatsSlice";
-import { useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { Chat as ChatInterface } from "@/interfaces/Chat";
 
 function ChatList({ chats, handleChatSelection }: { chats: ChatInterface[], handleChatSelection: (chat: ChatInterface) => void }) {

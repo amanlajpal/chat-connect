@@ -7,7 +7,6 @@ import {
   Card,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/common/card";
 import { Chat as ChatInterface } from "@/interfaces/Chat";
 
